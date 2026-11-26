@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from copilote.api import assistant as assistant_api
 from copilote.api.main import app
 from copilote.api.ratelimit import RateLimiter
-from copilote.rag.assistant import REFUSAL, Assistant
+from copilote.rag.assistant import FICTIONAL_NOTICE, REFUSAL, Assistant
 from copilote.rag.store import SearchHit
 
 HITS = [
@@ -43,6 +43,7 @@ def test_answer_with_valid_citations():
     assert result.answerable
     assert [s.ref for s in result.sources] == [1]
     assert result.sources[0].fictional
+    assert result.answer.endswith(FICTIONAL_NOTICE)
     assert result.prompt_tokens == 120
     prompt = client.calls[0][1]["content"]
     assert "[1] (source : manuel_fictif/01.md — Températures > T50 — FICTIF)" in prompt
@@ -82,6 +83,7 @@ def test_ask_endpoint(api):
     assert response.status_code == 200
     body = response.json()
     assert body["answerable"] and body["model"] == "gpt-test"
+    assert body["answer"] == "Réponse [2]."  # source réelle : pas de mention « fictif »
     assert body["sources"][0]["source"] == "nasa/readme.txt"
     assert not body["sources"][0]["fictional"]
 

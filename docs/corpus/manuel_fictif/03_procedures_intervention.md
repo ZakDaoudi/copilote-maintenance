@@ -19,7 +19,11 @@ statut: DOCUMENT FICTIF rédigé pour le projet « Copilote de maintenance » (d
 | Moins de 20 cycles | Rouge — immobilisation | Immobiliser le moteur, procédure PRO-05. |
 
 Règle de prudence : compte tenu de l'erreur du modèle (environ 15 cycles en RMSE), un moteur
-dont la RUL estimée est à moins de 15 cycles d'un seuil est traité au niveau **supérieur**.
+dont la RUL estimée dépasse un seuil de moins de 15 cycles est traité au niveau de gravité
+**plus élevé** (le niveau situé sous ce seuil). Exemples : une RUL estimée de 30 cycles est à
+10 cycles au-dessus du seuil de 20 : elle est traitée en **rouge** et non en orange. Une RUL
+estimée de 110 cycles est à 10 cycles au-dessus du seuil de 100 : elle est traitée en
+**jaune**. Une RUL estimée de 40 cycles (20 cycles au-dessus du seuil de 20) reste en orange.
 Le modèle de RUL plafonne ses prédictions à 125 cycles : au-delà, il indique seulement que la
 dégradation n'est pas encore observable.
 
