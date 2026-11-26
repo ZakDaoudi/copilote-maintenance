@@ -38,8 +38,8 @@ services:
       retries: 5
     mem_limit: 768m
 
-  # Suivi des expériences et registre des modèles. Accessible uniquement via tunnel SSH :
-  #   ssh -L 5100:127.0.0.1:5100 ydeer   puis   http://127.0.0.1:5100
+  # Suivi des expériences et registre des modèles. Non exposé publiquement : écoute
+  # uniquement sur 127.0.0.1 du serveur.
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.18.0
     restart: unless-stopped

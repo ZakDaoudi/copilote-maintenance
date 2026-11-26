@@ -58,10 +58,18 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
+            set -eu
             cd ~/copilote-maintenance
             git pull --ff-only
             export API_IMAGE=${{ env.IMAGE }}:${{ github.sha }} GIT_SHA=${{ github.sha }}
             docker compose pull api
-            docker compose up -d --remove-orphans
-            sleep 5
-            curl -fsS http://127.0.0.1:8100/health
+            docker compose up -d --remove-orphans api db mlflow
+            # Attend que la nouvelle version réponde (60 s max), sinon le job échoue.
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:8100/version | grep -q "${{ github.sha }}"; then
+                echo "Version ${{ github.sha }} en ligne"; break
+              fi
+              [ "$i" -eq 30 ] && { docker compose logs --tail 50 api; exit 1; }
+              sleep 2
+            done
+            docker image prune -f --filter "until=168h"
