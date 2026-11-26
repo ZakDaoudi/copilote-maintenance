@@ -1,0 +1,51 @@
+[project]
+name = "copilote-maintenance"
+version = "0.1.0"
+description = "Plateforme de maintenance prédictive industrielle : prédiction de durée de vie restante, assistant RAG et agent IA."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic-settings>=2.6",
+    "prometheus-fastapi-instrumentator>=7.0",
+    "psycopg[binary]>=3.2",
+    "pandas>=2.2",
+    "numpy>=2.0",
+    # Versions figées : le modèle sérialisé doit être rechargé avec les mêmes versions.
+    "scikit-learn==1.9.1",
+    "xgboost==3.4.1",
+    "joblib>=1.4",
+]
+
+[project.optional-dependencies]
+ml = [
+    "mlflow>=2.18",
+]
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.28",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+copilote = ["api/static/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

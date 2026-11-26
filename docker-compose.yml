@@ -1,0 +1,80 @@
+# Tous les ports sont publiés sur 127.0.0.1 uniquement : sur le VPS, c'est Apache
+# (reverse proxy + HTTPS) qui expose le service. Docker contourne UFW, donc ne jamais
+# publier un port sur 0.0.0.0.
+services:
+  api:
+    image: ${API_IMAGE:-copilote-api:local}
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      GIT_SHA: ${GIT_SHA:-local}
+      MODEL_PATH: /home/app/models/rul_model.joblib
+    volumes:
+      - ./models:/home/app/models:ro
+    ports:
+      - "127.0.0.1:${API_PORT:-8100}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 512m
+
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    mem_limit: 768m
+
+  # Suivi des expériences et registre des modèles. Accessible uniquement via tunnel SSH :
+  #   ssh -L 5100:127.0.0.1:5100 ydeer   puis   http://127.0.0.1:5100
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.0
+    restart: unless-stopped
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000 --workers 1
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --allowed-hosts "127.0.0.1:5100,localhost:5100,mlflow:5000"
+    environment:
+      # Désactive les workers de tâches GenAI (évaluations asynchrones) : ~1,5 Go économisés.
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+      MLFLOW_SERVER_JOB_ENABLE_PERIODIC_TASKS: "false"
+    volumes:
+      - mlflowdata:/mlflow
+    ports:
+      - "127.0.0.1:${MLFLOW_PORT:-5100}:5000"
+    mem_limit: 768m
+
+  # Entraînement reproductible, lancé à la demande (n'est pas démarré par `up`).
+  trainer:
+    profiles: ["train"]
+    build:
+      context: .
+      target: train
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      GIT_SHA: ${GIT_SHA:-unknown}
+      GIT_PYTHON_REFRESH: quiet
+    volumes:
+      - ./data:/work/data:ro
+      - ./models:/work/models
+    depends_on:
+      - mlflow
+    mem_limit: 2g
+
+volumes:
+  pgdata:
+  mlflowdata:
