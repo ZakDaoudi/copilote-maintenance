@@ -9,6 +9,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, ConfigDict, Field
 
 from copilote import __version__
+from copilote.api.assistant import router as assistant_router
 from copilote.config import get_settings
 from copilote.ml.predictor import ModelNotAvailableError, load_bundle, predict_rul
 
@@ -39,6 +40,7 @@ def docs() -> HTMLResponse:
 
 # Expose /metrics pour Prometheus (latence, nombre de requêtes, codes HTTP).
 Instrumentator().instrument(app).expose(app, include_in_schema=False)
+app.include_router(assistant_router)
 
 
 @app.get("/", include_in_schema=False)

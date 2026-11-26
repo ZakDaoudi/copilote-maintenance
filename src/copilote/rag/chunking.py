@@ -41,13 +41,26 @@ class Chunk:
         self.content_hash = hashlib.sha256(key.encode("utf-8")).hexdigest()
 
 
+def _clean_pdf_page(text: str) -> str:
+    """Recolle les mots coupés en fin de ligne et les lignes d'un même paragraphe."""
+    text = text.replace("�", "-")
+    # Certaines polices encodent le trait d'union comme « 0 » : « model0based » -> « model-based »
+    text = re.sub(r"(?<=[A-Za-z])0(?=[a-z])", "-", text)
+    text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)
+    text = re.sub(r"[ \t]*\n[ \t]*", " ", text)
+    return re.sub(r"\s{2,}", " ", text).strip()
+
+
 def load_document(path: Path, root: Path) -> Document:
     source = path.relative_to(root).as_posix()
     if path.suffix == ".pdf":
         from pypdf import PdfReader
 
-        text = "\n\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
-        return Document(source, path.stem, text)
+        reader = PdfReader(path)
+        text = "\n\n".join(_clean_pdf_page(page.extract_text() or "") for page in reader.pages)
+        # Le titre interne des PDF est souvent inexploitable (« Microsoft Word - … ») :
+        # on nomme les fichiers du corpus de façon explicite et on s'en sert comme titre.
+        return Document(source, path.stem.replace("_", " "), text)
 
     text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
     meta: dict[str, str] = {}

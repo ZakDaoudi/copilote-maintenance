@@ -1,8 +1,9 @@
-"""Calcul des embeddings via Azure OpenAI (point de terminaison compatible OpenAI /openai/v1)."""
+"""Calcul des embeddings via Azure OpenAI."""
 
 from typing import Protocol
 
 from copilote.config import Settings
+from copilote.llm import openai_client
 
 EMBEDDING_DIM = 1536  # text-embedding-3-small
 
@@ -13,14 +14,7 @@ class Embedder(Protocol):
 
 class AzureEmbedder:
     def __init__(self, settings: Settings, batch_size: int = 64):
-        from openai import OpenAI
-
-        if not (settings.azure_openai_endpoint and settings.azure_openai_api_key):
-            raise RuntimeError("Azure OpenAI non configuré (AZURE_OPENAI_ENDPOINT / _API_KEY)")
-        self.client = OpenAI(
-            base_url=settings.azure_openai_endpoint.rstrip("/") + "/openai/v1/",
-            api_key=settings.azure_openai_api_key,
-        )
+        self.client = openai_client(settings)
         self.model = settings.azure_openai_embedding_deployment
         self.batch_size = batch_size
 

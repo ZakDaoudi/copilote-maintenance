@@ -25,4 +25,7 @@ WORKDIR /home/app
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
-CMD ["uvicorn", "copilote.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# Le port n'est publié que sur 127.0.0.1 (seul Apache y accède) : on peut faire confiance à
+# l'en-tête X-Forwarded-For quelle que soit l'IP du pont Docker, pour avoir l'IP réelle du client.
+CMD ["uvicorn", "copilote.api.main:app", "--host", "0.0.0.0", "--port", "8000", \
+     "--proxy-headers", "--forwarded-allow-ips", "*"]
