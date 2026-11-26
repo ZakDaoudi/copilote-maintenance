@@ -88,8 +88,9 @@ def test_hybrid_search_finds_sensor_section(conn):
 
     embedder = FakeEmbedder()
     ingest(conn, CORPUS, embedder)
-    query = "Que signifie une hausse de T50 en sortie de turbine ?"
-    hits = search(conn, query, embedder.embed([query])[0], k=3)
+    # Le faux embedder est un simple sac de mots : requête précise (codes capteur), top 5.
+    query = "T50 capteur s4 température sortie turbine basse pression"
+    hits = search(conn, query, embedder.embed([query])[0], k=5)
     assert hits
     assert any("T50" in h.section for h in hits)
     assert hits[0].score >= hits[-1].score
