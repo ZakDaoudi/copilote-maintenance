@@ -18,6 +18,10 @@ dependencies = [
     "joblib>=1.4",
     # Exécution du LSTM exporté en ONNX (PyTorch n'est pas embarqué en production).
     "onnxruntime>=1.20",
+    # Assistant documentaire (RAG)
+    "openai>=1.60",
+    "pgvector>=0.3",
+    "pypdf>=5.0",
 ]
 
 [project.optional-dependencies]

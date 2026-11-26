@@ -13,6 +13,12 @@ class Settings(BaseSettings):
     git_sha: str = "local"
     model_path: str = "models/rul_model.joblib"
 
+    # Azure OpenAI (assistant documentaire et agent)
+    azure_openai_endpoint: str = ""
+    azure_openai_api_key: str = ""
+    azure_openai_chat_deployment: str = "gpt-5.4-mini"
+    azure_openai_embedding_deployment: str = "text-embedding-3-small"
+
 
 @lru_cache
 def get_settings() -> Settings:

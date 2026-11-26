@@ -58,6 +58,22 @@ services:
       - "127.0.0.1:${MLFLOW_PORT:-5100}:5000"
     mem_limit: 768m
 
+  # Indexation du corpus documentaire dans pgvector, à la demande :
+  #   docker compose --profile rag run --rm indexer
+  indexer:
+    profiles: ["rag"]
+    image: ${API_IMAGE:-copilote-api:local}
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    volumes:
+      - ./docs/corpus:/home/app/corpus:ro
+    command: ["python", "-m", "copilote.rag.ingest", "corpus"]
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 512m
+
   # Entraînement reproductible, lancé à la demande (n'est pas démarré par `up`).
   trainer:
     profiles: ["train"]
