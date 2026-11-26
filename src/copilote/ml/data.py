@@ -8,6 +8,7 @@ durée de vie restante (RUL) au dernier cycle observé.
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 OPERATING_SETTINGS = ["op1", "op2", "op3"]
@@ -17,6 +18,7 @@ COLUMNS = ["unit", "cycle", *OPERATING_SETTINGS, *SENSORS]
 # Plafond de RUL : en début de vie, la dégradation n'est pas observable. Plafonner la cible
 # (approche « piecewise linear » classique sur C-MAPSS) stabilise l'apprentissage.
 RUL_CAP = 125
+VAL_FRACTION = 0.2
 
 
 def load_split(data_dir: str | Path, subset: str = "FD001", split: str = "train") -> pd.DataFrame:
@@ -42,3 +44,12 @@ def load_test_truth(data_dir: str | Path, subset: str = "FD001") -> pd.Series:
     values.index = range(1, len(values) + 1)
     values.index.name = "unit"
     return values
+
+
+def split_units(df, fraction: float = VAL_FRACTION, seed: int = 42):
+    """Découpage entraînement / validation par moteur (aucun moteur des deux côtés)."""
+    units = np.sort(df["unit"].unique())
+    n_val = max(1, int(round(len(units) * fraction)))
+    val_units = np.random.default_rng(seed).choice(units, n_val, replace=False)
+    is_val = df["unit"].isin(val_units)
+    return df[~is_val], df[is_val]

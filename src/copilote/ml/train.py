@@ -23,19 +23,17 @@ import joblib
 import mlflow
 import mlflow.sklearn
 import mlflow.xgboost
-import numpy as np
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBRegressor
 
-from copilote.ml.data import RUL_CAP, add_train_rul, load_split, load_test_truth
+from copilote.ml.data import RUL_CAP, add_train_rul, load_split, load_test_truth, split_units
 from copilote.ml.features import DEFAULT_WINDOW, build_features, feature_columns, last_cycle_rows
 from copilote.ml.metrics import mae, nasa_score, rmse
 
 SEED = 42
-VAL_FRACTION = 0.2
 
 
 def tabular_models() -> dict:
@@ -69,15 +67,6 @@ def git_sha() -> str:
         return out.stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
-
-
-def split_units(df, fraction: float = VAL_FRACTION, seed: int = SEED):
-    """Découpage entraînement / validation par moteur (aucun moteur des deux côtés)."""
-    units = np.sort(df["unit"].unique())
-    n_val = max(1, int(round(len(units) * fraction)))
-    val_units = np.random.default_rng(seed).choice(units, n_val, replace=False)
-    is_val = df["unit"].isin(val_units)
-    return df[~is_val], df[is_val]
 
 
 def test_metrics(y_true, y_pred) -> dict:

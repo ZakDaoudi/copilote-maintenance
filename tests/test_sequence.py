@@ -6,10 +6,9 @@ from test_ml import synthetic_engines
 
 from copilote.api.main import app
 from copilote.config import get_settings
-from copilote.ml.data import add_train_rul
+from copilote.ml.data import add_train_rul, split_units
 from copilote.ml.predictor import load_bundle
 from copilote.ml.sequence import fit_scaler, last_windows, make_windows, scale
-from copilote.ml.train import split_units
 
 
 def test_windows_one_per_cycle_with_left_padding():
