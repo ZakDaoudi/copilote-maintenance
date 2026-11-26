@@ -23,7 +23,7 @@ Plateforme de **maintenance prédictive industrielle**, de bout en bout :
 
 - [x] **Phase 1 — Socle** : API FastAPI, PostgreSQL/pgvector, tests, CI/CD, déploiement HTTPS
 - [x] **Phase 2 — Modèle RUL** : ingestion C-MAPSS, features, entraînement suivi dans MLflow, endpoint de prédiction
-- [ ] **Phase 2 bis — Deep learning** : LSTM/CNN 1D (PyTorch) pour viser une RMSE < 15
+- [x] **Phase 2 bis — Deep learning** : LSTM PyTorch exporté en ONNX, servi par onnxruntime (RMSE 15,1)
 - [ ] **Phase 3 — RAG + agent** : indexation documentaire, assistant, agent LangGraph, évaluation
 - [ ] **Phase 4 — Monitoring et gouvernance** : Prometheus/Grafana, dérive des données, model card
 - [ ] **Phase 5 — Interface et démo publique**
@@ -31,14 +31,27 @@ Plateforme de **maintenance prédictive industrielle**, de bout en bout :
 ## Modèle de durée de vie restante (RUL)
 
 Données : NASA C-MAPSS, sous-ensemble FD001 (100 moteurs en entraînement, 100 en test).
-Cible plafonnée à 125 cycles ; features glissantes (moyenne, écart-type, pente sur 10 cycles)
-sur les 14 capteurs informatifs. Évaluation au dernier cycle observé de chaque moteur de test.
+Cible plafonnée à 125 cycles, 14 capteurs informatifs.
 
-| Modèle | RMSE | MAE | Score PHM08 |
-|---|---|---|---|
-| Ridge (référence) | 22,3 | 17,5 | 1 293 |
-| Random Forest | 18,9 | 14,0 | 693 |
-| **XGBoost (en service)** | **18,7** | **13,6** | 799 |
+**Protocole d'évaluation** : 20 moteurs d'entraînement sont mis de côté (découpage *par moteur*,
+sans fuite) pour l'arrêt précoce et le choix du modèle. Le jeu de test officiel ne sert qu'à
+rapporter les performances, au dernier cycle observé de chaque moteur.
+
+- Modèles tabulaires : features glissantes (moyenne, écart-type, pente sur 10 cycles).
+- LSTM : séquences des 30 derniers cycles normalisées (2 couches de 64), PyTorch, arrêt précoce.
+
+| Modèle | RMSE validation | RMSE test | MAE test | Score PHM08 |
+|---|---|---|---|---|
+| Ridge (référence) | 20,7 | 22,6 | 17,8 | 1 286 |
+| Random Forest | 16,4 | 20,1 | 14,9 | 1 294 |
+| XGBoost | 16,0 | 19,5 | 13,8 | 1 059 |
+| **LSTM (en service)** | **13,8** | **15,1** | **11,2** | **430** |
+
+**Du modèle à la production** : le LSTM est exporté en **ONNX** et exécuté par **onnxruntime**.
+L'image de l'API n'embarque pas PyTorch (l'API tient en ~100 Mo de RAM) ; un test vérifie que
+la prédiction ONNX servie par l'API est identique à celle de PyTorch. Chaque entraînement est
+tracé dans MLflow (paramètres, courbes d'apprentissage par époque, modèle) et le meilleur modèle
+est versionné au registre.
 
 Le score PHM08 pénalise davantage les prédictions trop tardives (panne non anticipée).
 
@@ -66,6 +79,7 @@ Documentation interactive de l'API : <http://127.0.0.1:8100/docs>
 
 ```bash
 python -m venv .venv && . .venv/bin/activate   # Windows : .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install torch --index-url https://download.pytorch.org/whl/cpu   # Linux
+pip install -e ".[dev,dl,ml]"
 ruff check . && pytest
 ```
