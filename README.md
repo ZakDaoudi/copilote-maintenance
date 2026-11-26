@@ -24,7 +24,8 @@ Plateforme de **maintenance prédictive industrielle**, de bout en bout :
 - [x] **Phase 1 — Socle** : API FastAPI, PostgreSQL/pgvector, tests, CI/CD, déploiement HTTPS
 - [x] **Phase 2 — Modèle RUL** : ingestion C-MAPSS, features, entraînement suivi dans MLflow, endpoint de prédiction
 - [x] **Phase 2 bis — Deep learning** : LSTM PyTorch exporté en ONNX, servi par onnxruntime (RMSE 15,1)
-- [ ] **Phase 3 — RAG + agent** : indexation documentaire, assistant, agent LangGraph, évaluation
+- [x] **Phase 3 — RAG + agent** : indexation pgvector, assistant avec citations, agent LangGraph
+- [ ] **Phase 3 bis — Évaluation** : jeu de questions de référence, Ragas, suivi en CI
 - [ ] **Phase 4 — Monitoring et gouvernance** : Prometheus/Grafana, dérive des données, model card
 - [ ] **Phase 5 — Interface et démo publique**
 
@@ -64,6 +65,47 @@ docker compose restart api   # recharge le nouveau modèle
 curl -X POST http://127.0.0.1:8100/predict/rul -H "Content-Type: application/json" \
      -d '{"cycles": [{"cycle": 1, "s2": 642.1, "s3": 1589.7, ...}]}'
 ```
+
+## Assistant documentaire (RAG)
+
+Corpus : article NASA de référence sur la simulation C-MAPSS (Saxena et al., 2008, usage public
+autorisé), readme du jeu de données, et un **manuel de maintenance fictif** (moteur « TF-100 »,
+signalé comme tel) dont les valeurs sont mesurées sur les données FD001.
+
+- Découpage par sections (citations précises), embeddings Azure OpenAI `text-embedding-3-small`,
+  stockage **pgvector** (index HNSW) + index plein texte.
+- **Recherche hybride** vecteurs + mots-clés (codes capteurs « T50 », procédures « PRO-07 »),
+  fusionnée par Reciprocal Rank Fusion.
+- `POST /assistant/ask` : réponse en JSON strict, **citations vérifiées par le code** (une réponse
+  sans source valide est remplacée par un refus), sources fictives signalées, passages traités
+  comme des données (anti-injection), limite de débit par IP et quota journalier.
+- Indexation incrémentale : seuls les passages modifiés sont ré-encodés.
+
+## Agent de diagnostic (LangGraph)
+
+`POST /agent/diagnose` (historique d'un moteur) et `POST /agent/demo/{1-100}` (moteur du jeu de
+test NASA, avec la vraie RUL pour comparaison).
+
+```
+qualité des données ──(inexploitables)──> rapport « diagnostic impossible »
+      │
+      └─> RUL (LSTM ONNX) ─> dérive capteurs + niveau de risque ─> documentation ─> rapport
+```
+
+**Principe : le code calcule, le LLM explique.** La RUL, les écarts des capteurs à un moteur sain,
+la suspicion de défaut capteur et le niveau de risque (grille + règle de prudence) sont calculés
+par des outils déterministes testés. Le LLM rédige la synthèse et justifie les actions avec des
+citations vérifiées ; s'il est indisponible, un rapport déterministe est produit. Chaque étape est
+tracée (durée, résumé) dans la réponse.
+
+Exemples (jeu de test NASA FD001) :
+
+| Moteur | RUL prédite | RUL réelle | Niveau |
+|---|---|---|---|
+| 31 | 8,6 | 8 | rouge |
+| 52 | 27,4 | 29 | rouge (orange + marge de prudence) |
+| 43 | 64,2 | 59 | orange (jaune + marge de prudence) |
+| 39 | 123,8 | 142 | vert (modèle plafonné à 125) |
 
 ## Démarrage local
 
