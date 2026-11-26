@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://copilote:copilote@localhost:5432/copilote"
     git_sha: str = "local"
     model_path: str = "models/rul_model.joblib"
+    # Données NASA C-MAPSS de test, pour la démonstration /agent/demo/{moteur}
+    demo_data_dir: str = "data/raw/cmapss"
 
     # Azure OpenAI (assistant documentaire et agent)
     azure_openai_endpoint: str = ""

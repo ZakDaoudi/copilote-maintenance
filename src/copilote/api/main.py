@@ -6,10 +6,11 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_fastapi_instrumentator import Instrumentator
-from pydantic import BaseModel, ConfigDict, Field
 
 from copilote import __version__
+from copilote.api.agent import router as agent_router
 from copilote.api.assistant import router as assistant_router
+from copilote.api.schemas import RulRequest
 from copilote.config import get_settings
 from copilote.ml.predictor import ModelNotAvailableError, load_bundle, predict_rul
 
@@ -41,6 +42,7 @@ def docs() -> HTMLResponse:
 # Expose /metrics pour Prometheus (latence, nombre de requêtes, codes HTTP).
 Instrumentator().instrument(app).expose(app, include_in_schema=False)
 app.include_router(assistant_router)
+app.include_router(agent_router)
 
 
 @app.get("/", include_in_schema=False)
@@ -70,17 +72,6 @@ def ready() -> JSONResponse:
 def version() -> dict:
     settings = get_settings()
     return {"version": __version__, "git_sha": settings.git_sha, "env": settings.app_env}
-
-
-class Cycle(BaseModel):
-    """Un cycle de fonctionnement : numéro de cycle et mesures des capteurs (s2, s3, ...)."""
-
-    model_config = ConfigDict(extra="allow")
-    cycle: int = Field(ge=1)
-
-
-class RulRequest(BaseModel):
-    cycles: list[Cycle] = Field(min_length=1, max_length=500)
 
 
 def _bundle() -> dict:
