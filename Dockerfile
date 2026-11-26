@@ -9,7 +9,9 @@ RUN pip install --no-cache-dir .
 
 # --- Image d'entraînement (MLflow en plus) : docker compose --profile train run --rm trainer ---
 FROM build AS train
-RUN pip install --no-cache-dir ".[ml]"
+# Roue PyTorch CPU (~200 Mo) au lieu de la version CUDA par défaut (plusieurs Go).
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+ && pip install --no-cache-dir ".[ml,dl]"
 WORKDIR /work
 ENTRYPOINT ["python", "-m", "copilote.ml.train"]
 

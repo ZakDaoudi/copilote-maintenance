@@ -16,11 +16,19 @@ dependencies = [
     "scikit-learn==1.9.1",
     "xgboost==3.4.1",
     "joblib>=1.4",
+    # Exécution du LSTM exporté en ONNX (PyTorch n'est pas embarqué en production).
+    "onnxruntime>=1.20",
 ]
 
 [project.optional-dependencies]
 ml = [
     "mlflow>=2.18",
+]
+# Deep learning (entraînement uniquement). Sur Linux, installer d'abord la roue CPU :
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+dl = [
+    "torch>=2.5",
+    "onnx>=1.17",
 ]
 dev = [
     "pytest>=8.3",

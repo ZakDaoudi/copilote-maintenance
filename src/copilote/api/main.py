@@ -92,8 +92,8 @@ def _bundle() -> dict:
 def model_info() -> dict:
     """Modèle en service : algorithme, date d'entraînement, performances sur le jeu de test."""
     b = _bundle()
-    keys = ("model_name", "subset", "window", "metrics", "trained_at", "mlflow_run_id")
-    return {k: b[k] for k in keys}
+    keys = ("model_name", "kind", "subset", "window", "metrics", "trained_at", "mlflow_run_id")
+    return {k: b.get(k, "tabular" if k == "kind" else None) for k in keys}
 
 
 @app.post("/predict/rul", tags=["prédiction"])
