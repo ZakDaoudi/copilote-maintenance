@@ -1,6 +1,6 @@
 # Copilote de maintenance
 
-**Démo en ligne : https://www.dakaa.fr** — choisir un moteur, lancer le diagnostic, interroger la documentation.
+**Démo en ligne : https://www.dakaa.fr** · **Tableau de bord d'exploitation : https://www.dakaa.fr/grafana/** — choisir un moteur, lancer le diagnostic, interroger la documentation.
 
 Plateforme de **maintenance prédictive industrielle**, de bout en bout :
 
@@ -9,17 +9,18 @@ Plateforme de **maintenance prédictive industrielle**, de bout en bout :
 - **Agent IA** qui croise capteurs, modèle et documentation pour proposer un diagnostic.
 - **Exploitation** : CI/CD, conteneurs, suivi des modèles, monitoring, gouvernance (AI Act).
 
-## Architecture (cible)
+## Architecture
 
 | Couche | Outils |
 |---|---|
-| Données et pipelines | PostgreSQL, pgvector, Prefect, dbt |
-| ML et séries temporelles | Pandas, scikit-learn, XGBoost, PyTorch, MLflow |
-| IA générative | Azure OpenAI, LangChain, LangGraph, Ragas |
-| API et interface | FastAPI, Streamlit |
-| Exploitation | Docker Compose, GitHub Actions, GHCR, Apache (reverse proxy, HTTPS) |
-| Observabilité | Prometheus, Grafana, Evidently |
-| Gouvernance | Model card, registre des risques, journalisation |
+| Données | NASA C-MAPSS, PostgreSQL, pgvector |
+| ML et séries temporelles | Pandas, scikit-learn, XGBoost, PyTorch (LSTM), ONNX / onnxruntime, MLflow (suivi, registre) |
+| IA générative | Azure OpenAI (`gpt-5.4-mini`, `text-embedding-3-small`), RAG avec recherche hybride, LangGraph |
+| Évaluation | Jeu de questions de référence, juge LLM de fidélité (principe Ragas), barrière de qualité au déploiement |
+| API et interface | FastAPI, page HTML/JS sans dépendance externe |
+| Exploitation | Docker Compose, GitHub Actions, GHCR, Apache (reverse proxy, HTTPS, limites), VPS |
+| Observabilité | Prometheus, Grafana (tableau de bord public), dérive des données par PSI |
+| Gouvernance | Fiche modèle, fiche système, registre AI Act |
 
 ## Feuille de route
 
@@ -28,7 +29,7 @@ Plateforme de **maintenance prédictive industrielle**, de bout en bout :
 - [x] **Phase 2 bis — Deep learning** : LSTM PyTorch exporté en ONNX, servi par onnxruntime (RMSE 15,1)
 - [x] **Phase 3 — RAG + agent** : indexation pgvector, assistant avec citations, agent LangGraph
 - [x] **Phase 3 bis — Évaluation** : 26 questions de référence, juge LLM, barrière de qualité au déploiement
-- [ ] **Phase 4 — Monitoring et gouvernance** : Prometheus/Grafana, dérive des données, model card
+- [x] **Phase 4 — Monitoring et gouvernance** : Prometheus/Grafana public, dérive des données, fiche modèle, registre AI Act
 - [x] **Phase 5 — Interface et démo publique** : https://www.dakaa.fr
 
 ## Modèle de durée de vie restante (RUL)
@@ -147,6 +148,34 @@ Content-Security-Policy stricte), thème clair/sombre, adaptée au mobile :
 
 Le texte produit par le modèle de langage est toujours inséré comme texte, jamais comme HTML
 (vérifié par un test).
+
+## Supervision et dérive des données
+
+- **Prometheus + Grafana** : tableau de bord public en lecture seule (« public dashboard » :
+  seules les requêtes enregistrées s'exécutent ; connexion et API d'administration bloquées par le
+  reverse proxy) : trafic, latence, erreurs, issues et jetons de l'assistant, diagnostics par
+  niveau de risque, dérive.
+- **Dérive des données** (`GET /monitoring/drift`), sans confondre usure et changement de domaine :
+  les capteurs dérivent *normalement* avec l'usure, un PSI naïf sur tous les cycles alerterait en
+  permanence (0,29 sur les moteurs de test NASA, pourtant du même domaine). Trois contrôles :
+  capteurs en **phase saine** (cycles 1-30), **conditions d'exploitation**, **bornes physiques**.
+
+| Scénario | Résultat |
+|---|---|
+| Moteurs de test FD001 (même domaine) | stable (PSI max 0,04) |
+| Moteurs FD002 (6 conditions de vol) | hors domaine (89 % de cycles hors bornes) |
+| Décalage d'étalonnage de T50 (+6 °R) | dérive forte sur s4 |
+| Dérive d'étalonnage de Ps30 de 0,4 % | dérive forte sur s11 |
+
+- Anti-empoisonnement : quota de cycles par client dans la fenêtre de surveillance, limite de
+  débit sur la prédiction ; métriques calculées à la collecte Prometheus.
+
+## Gouvernance
+
+- [Fiche modèle (RUL)](docs/governance/model_card_rul.md) : usage prévu, données, performances, limites.
+- [Fiche système (IA générative)](docs/governance/system_card_llm.md) : flux de données, garde-fous, évaluation.
+- [Registre AI Act](docs/governance/ai_act_register.md) : qualification indicative et registre des
+  risques, chaque risque relié à la mesure en place dans le code.
 
 ## Démarrage local
 
