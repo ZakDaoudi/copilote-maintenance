@@ -90,8 +90,11 @@ def matches(paths: list[str], expected: list[str]) -> bool:
     return any(e in p for p in paths for e in expected)
 
 
-def judge_faithfulness(client, model: str, answer: str, passages: list[str]) -> tuple[float, list]:
+def judge_faithfulness(
+    client, model: str, answer: str, passages: list[str], extra: dict | None = None
+) -> tuple[float, list]:
     response = client.chat.completions.create(
+        **(extra or {}),
         model=model,
         messages=[
             {"role": "system", "content": JUDGE_PROMPT},
@@ -103,7 +106,7 @@ def judge_faithfulness(client, model: str, answer: str, passages: list[str]) -> 
             },
         ],
         response_format=JUDGE_FORMAT,
-        max_completion_tokens=2000,
+        max_completion_tokens=4000,
     )
     claims = json.loads(response.choices[0].message.content or "{}").get("claims", [])
     if not claims:
@@ -144,7 +147,11 @@ def evaluate(items: list[dict], assistant: Assistant, judge_client, judge_model:
                 r.checks["facts"] = contains_facts(out.answer, item["facts"])
                 r.checks["citation"] = matches(r.cited, item["sources"])
                 score, unsupported = judge_faithfulness(
-                    judge_client, judge_model, out.answer, [h.content for h in cited_hits]
+                    judge_client,
+                    judge_model,
+                    out.answer,
+                    [h.content for h in cited_hits],
+                    assistant.extra,
                 )
                 r.checks["faithfulness"] = round(score, 3)
                 r.unsupported_claims = unsupported

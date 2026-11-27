@@ -64,7 +64,8 @@ def _build() -> Graph:
             return []
 
     model = settings.azure_openai_chat_deployment
-    return Graph(build_graph(predict, search_many, client, model), model)
+    graph = build_graph(predict, search_many, client, model, settings.azure_openai_reasoning_effort)
+    return Graph(graph, model)
 
 
 def get_graph() -> Graph:

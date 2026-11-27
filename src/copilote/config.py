@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     azure_openai_api_key: str = ""
     azure_openai_chat_deployment: str = "gpt-5.4-mini"
     azure_openai_embedding_deployment: str = "text-embedding-3-small"
+    # Effort de raisonnement du modèle de chat (none, low, medium, high). « low » : nécessaire
+    # pour appliquer correctement les règles chiffrées, coût et latence modérés.
+    azure_openai_reasoning_effort: str = "low"
 
 
 @lru_cache

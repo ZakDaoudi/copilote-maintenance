@@ -59,7 +59,12 @@ def _build_assistant() -> Assistant:
         with connect(settings.database_url) as conn:
             return search(conn, question, embedder.embed([question])[0], k)
 
-    return Assistant(retrieve, openai_client(settings), settings.azure_openai_chat_deployment)
+    return Assistant(
+        retrieve,
+        openai_client(settings),
+        settings.azure_openai_chat_deployment,
+        reasoning_effort=settings.azure_openai_reasoning_effort,
+    )
 
 
 def get_assistant() -> Assistant:

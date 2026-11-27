@@ -84,11 +84,21 @@ def format_context(hits: list[SearchHit]) -> str:
 
 
 class Assistant:
-    def __init__(self, retriever: Retriever, client, model: str, k: int = 6):
+    def __init__(
+        self,
+        retriever: Retriever,
+        client,
+        model: str,
+        k: int = 8,
+        reasoning_effort: str | None = None,
+    ):
         self.retriever = retriever
         self.client = client
         self.model = model
         self.k = k
+        # Sans raisonnement (« none », défaut du modèle), les règles chiffrées sont mal
+        # appliquées : mesuré par l'évaluation (RUL 30 classée orange au lieu de rouge).
+        self.extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
 
     def ask(self, question: str) -> AssistantAnswer:
         start = time.perf_counter()
@@ -106,7 +116,8 @@ class Assistant:
                 },
             ],
             response_format=RESPONSE_FORMAT,
-            max_completion_tokens=2000,
+            max_completion_tokens=4000,
+            **self.extra,
         )
         usage = response.usage
         data = json.loads(response.choices[0].message.content or "{}")

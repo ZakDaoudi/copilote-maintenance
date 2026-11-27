@@ -104,10 +104,25 @@ def delete_missing_sources(conn: psycopg.Connection, sources: set[str]) -> int:
     return cur.rowcount
 
 
+# Mots-outils français et anglais : sans ce filtre, ils noient les termes discriminants
+# (« FD002 », « PRO-04 », « T50 ») dans la recherche plein texte.
+STOPWORDS = set(
+    """le la les un une des de du d l et ou en au aux ce ces cet cette il elle ils elles on
+    est sont a ont être avoir que qui quoi quel quelle quels quelles dans par pour sur avec
+    sans sous se sa son ses leur leurs ne pas plus moins comme si mon ma mes nous vous y
+    combien comment pourquoi quand faut faire fait peut doit the of and or to in on at by
+    for with is are was were be been what which who how why when does do did a an it its
+    this that these those from as into""".split()
+)
+
+
 def _or_tsquery(text: str) -> str:
-    """Requête plein texte en OU sur les mots de la question (au moins 2 caractères)."""
-    words = {w.lower() for w in re.findall(r"\w+", text) if len(w) >= 2}
-    return " | ".join(sorted(words))
+    """Requête plein texte en OU sur les mots significatifs de la question."""
+    tokens = [w.lower() for w in re.findall(r"\w+", text)]
+    words = {
+        w for w in tokens if w not in STOPWORDS and (len(w) >= 3 or any(c.isdigit() for c in w))
+    }
+    return " | ".join(sorted(words or set(tokens)))
 
 
 def search(

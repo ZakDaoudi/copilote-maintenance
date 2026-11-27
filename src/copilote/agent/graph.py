@@ -109,7 +109,15 @@ def _facts(state: DiagnosisState) -> str:
     return "\n".join(lines)
 
 
-def build_graph(predict: PredictFn, search_many: SearchManyFn, client: Any | None, model: str):
+def build_graph(
+    predict: PredictFn,
+    search_many: SearchManyFn,
+    client: Any | None,
+    model: str,
+    reasoning_effort: str | None = None,
+):
+    extra = {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
+
     def quality(state: DiagnosisState) -> dict:
         t = time.perf_counter()
         report = check_quality(pd.DataFrame(state["cycles"]))
@@ -210,7 +218,8 @@ def build_graph(predict: PredictFn, search_many: SearchManyFn, client: Any | Non
                     },
                 ],
                 response_format=REPORT_FORMAT,
-                max_completion_tokens=3000,
+                max_completion_tokens=5000,
+                **extra,
             )
             data = json.loads(response.choices[0].message.content or "{}")
         except Exception as exc:  # noqa: BLE001 — le rapport déterministe prend le relais
