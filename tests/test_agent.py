@@ -174,3 +174,15 @@ def test_diagnose_endpoint(monkeypatch):
     assert body["risk"]["level"] == "orange"
     assert body["report"]["generated_by"] == "gpt-test"
     assert len(body["trace"]) == 5
+
+
+def test_references_in_text_are_listed_and_invalid_ones_removed():
+    report = {
+        "summary": "Synthèse [9].",
+        "explanation": "T50 monte [2].",
+        "actions": [{"action": "Immobiliser", "citations": [1]}],
+    }
+    state, _ = run(client=FakeClient(report))
+    out = state["report"]
+    assert [s["ref"] for s in out["sources"]] == [1, 2]  # [2] cité seulement dans le texte
+    assert "[9]" not in out["summary"]  # référence inexistante retirée

@@ -12,6 +12,7 @@ En cas d'indisponibilité du modèle de langage, un rapport déterministe est pr
 
 import json
 import operator
+import re
 import time
 from collections.abc import Callable
 from typing import Annotated, Any, TypedDict
@@ -239,17 +240,26 @@ def build_graph(
             refs = valid(item.get("citations", []))
             cited.update(refs)
             actions.append({"action": item.get("action", ""), "sources": refs})
+        # Les références citées dans le texte (« [6] ») doivent aussi figurer dans les sources ;
+        # celles qui ne correspondent à aucun passage fourni sont retirées du texte.
+        texts = {k: data.get(k, "") for k in ("summary", "explanation")}
+        for key, text in texts.items():
+            cited.update(valid(int(n) for n in re.findall(r"\[(\d+)\]", text)))
+            texts[key] = re.sub(
+                r"\[(\d+)\]", lambda m: m.group(0) if 1 <= int(m.group(1)) <= len(hits) else "",
+                text,
+            )  # fmt: skip
         sources = [
             {"ref": i, "source": hits[i - 1].source, "section": hits[i - 1].section,
              "fictional": hits[i - 1].fictional}
             for i in sorted(cited)
         ]  # fmt: skip
-        explanation = data.get("explanation", "")
+        explanation = texts["explanation"]
         if any(s["fictional"] for s in sources):
             explanation = f"{explanation} {FICTIONAL_NOTICE}".strip()
         usage = response.usage
         report = {
-            "summary": data.get("summary", ""),
+            "summary": texts["summary"],
             "explanation": explanation,
             "actions": actions,
             "sources": sources,
