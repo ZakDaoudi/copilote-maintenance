@@ -1,5 +1,7 @@
 # Copilote de maintenance
 
+**Démo en ligne : https://www.dakaa.fr** — choisir un moteur, lancer le diagnostic, interroger la documentation.
+
 Plateforme de **maintenance prédictive industrielle**, de bout en bout :
 
 - **Prédiction de durée de vie restante** (RUL) de turbomachines à partir de séries temporelles capteurs (jeu de données NASA C-MAPSS).
@@ -27,7 +29,7 @@ Plateforme de **maintenance prédictive industrielle**, de bout en bout :
 - [x] **Phase 3 — RAG + agent** : indexation pgvector, assistant avec citations, agent LangGraph
 - [x] **Phase 3 bis — Évaluation** : 26 questions de référence, juge LLM, barrière de qualité au déploiement
 - [ ] **Phase 4 — Monitoring et gouvernance** : Prometheus/Grafana, dérive des données, model card
-- [ ] **Phase 5 — Interface et démo publique**
+- [x] **Phase 5 — Interface et démo publique** : https://www.dakaa.fr
 
 ## Modèle de durée de vie restante (RUL)
 
@@ -133,6 +135,18 @@ de section). Limite connue : une définition du document NASA se trouve dans un 
 
 **À chaque déploiement**, la nouvelle image indexe le corpus et passe l'évaluation **avant** de
 remplacer la version en service ; un seuil non atteint arrête le déploiement.
+
+## Interface
+
+Page autonome servie par l'API (HTML/CSS/JS sans dépendance externe, compatible avec une
+Content-Security-Policy stricte), thème clair/sombre, adaptée au mobile :
+- diagnostic d'un moteur NASA : RUL prédite contre RUL réelle, niveau de risque (couleur, icône
+  et libellé), courbes des capteurs face à la plage d'un moteur sain, rapport sourcé, trace de
+  l'agent, tableau des 14 capteurs ;
+- assistant documentaire avec questions suggérées.
+
+Le texte produit par le modèle de langage est toujours inséré comme texte, jamais comme HTML
+(vérifié par un test).
 
 ## Démarrage local
 
