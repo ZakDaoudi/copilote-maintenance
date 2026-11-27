@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from prometheus_client import Counter, Histogram
 from pydantic import BaseModel, Field
 
-from copilote.api.ratelimit import RateLimiter
+from copilote.api.ratelimit import RateLimiter, client_ip
 from copilote.config import get_settings
 from copilote.llm import LlmNotConfiguredError, openai_client
 from copilote.rag.assistant import Assistant
@@ -75,7 +75,7 @@ def ask(body: AskRequest, request: Request, assistant: Assistant = Depends(get_a
 
     Si la documentation ne contient pas la réponse, l'assistant le dit (answerable = false).
     """
-    allowed, retry_after = limiter.check(request.client.host if request.client else "inconnu")
+    allowed, retry_after = limiter.check(client_ip(request))
     if not allowed:
         REQUESTS.labels("rate_limited").inc()
         raise HTTPException(

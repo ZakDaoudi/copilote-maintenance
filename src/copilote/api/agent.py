@@ -9,7 +9,7 @@ from prometheus_client import Counter
 from pydantic import BaseModel, Field
 
 from copilote.agent.graph import build_graph
-from copilote.api.ratelimit import RateLimiter
+from copilote.api.ratelimit import RateLimiter, client_ip
 from copilote.api.schemas import Cycle
 from copilote.config import get_settings
 from copilote.llm import LlmNotConfiguredError, openai_client
@@ -72,7 +72,7 @@ def get_graph() -> Graph:
 
 
 def _run(graph: Graph, cycles: list[dict], engine_id: str | None, request: Request) -> dict:
-    allowed, retry_after = limiter.check(request.client.host if request.client else "inconnu")
+    allowed, retry_after = limiter.check(client_ip(request))
     if not allowed:
         raise HTTPException(429, "Trop de diagnostics, réessayez plus tard.",
                             headers={"Retry-After": str(retry_after)})  # fmt: skip

@@ -101,6 +101,20 @@ def test_ask_is_rate_limited(api):
     assert int(response.headers["retry-after"]) > 0
 
 
+def test_spoofed_forwarded_for_does_not_bypass_limit(api):
+    """Le client ne contrôle que la partie gauche de X-Forwarded-For : elle est ignorée."""
+    real = "203.0.113.7"
+    codes = [
+        api.post(
+            "/assistant/ask",
+            json={"question": "Question ?"},
+            headers={"X-Forwarded-For": f"10.0.0.{i}, {real}"},
+        ).status_code
+        for i in range(3)
+    ]
+    assert codes == [200, 200, 429]
+
+
 def test_daily_cap():
     limiter = RateLimiter(per_ip=100, window_s=60, daily=2)
     assert limiter.check("a")[0] and limiter.check("b")[0]

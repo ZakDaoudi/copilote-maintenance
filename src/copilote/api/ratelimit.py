@@ -29,6 +29,8 @@ class RateLimiter:
                 self._day, self._day_count = today, 0
             if self._day_count >= self.daily:
                 return False, 3600
+            if len(self._hits) > 10_000:  # borne mémoire : purge des IP inactives
+                self._purge(now)
             hits = self._hits[key]
             while hits and now - hits[0] > self.window_s:
                 hits.popleft()
@@ -37,3 +39,20 @@ class RateLimiter:
             hits.append(now)
             self._day_count += 1
             return True, 0
+
+    def _purge(self, now: float) -> None:
+        for key in [k for k, h in self._hits.items() if not h or now - h[-1] > self.window_s]:
+            del self._hits[key]
+
+
+def client_ip(request) -> str:
+    """IP du client derrière le reverse proxy.
+
+    Apache supprime tout X-Forwarded-For envoyé par le client puis ajoute la vraie adresse :
+    on prend l'entrée la plus à droite, celle ajoutée par notre proxy, jamais une valeur
+    fournie par le client (qui permettrait de contourner la limite de débit).
+    """
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[-1].strip()
+    return request.client.host if request.client else "inconnu"
