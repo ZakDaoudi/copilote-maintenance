@@ -15,6 +15,7 @@ from copilote.config import get_settings
 from copilote.llm import LlmNotConfiguredError, openai_client
 from copilote.ml.data import load_split, load_test_truth
 from copilote.ml.predictor import ModelNotAvailableError, load_bundle, predict_rul
+from copilote.monitoring.drift import record as record_drift
 
 logger = logging.getLogger("copilote.agent")
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -78,6 +79,7 @@ def _run(graph: Graph, cycles: list[dict], engine_id: str | None, request: Reque
         raise HTTPException(429, "Trop de diagnostics, réessayez plus tard.",
                             headers={"Retry-After": str(retry_after)})  # fmt: skip
     try:
+        record_drift(cycles)
         state = graph.compiled.invoke({"cycles": cycles, "engine_id": engine_id or "", "trace": []})
     except ModelNotAvailableError as exc:
         raise HTTPException(503, "Modèle de prédiction non disponible") from exc

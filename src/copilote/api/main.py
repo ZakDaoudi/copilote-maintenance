@@ -14,6 +14,8 @@ from copilote.api.demo import router as demo_router
 from copilote.api.schemas import RulRequest
 from copilote.config import get_settings
 from copilote.ml.predictor import ModelNotAvailableError, load_bundle, predict_rul
+from copilote.monitoring.drift import get_monitor
+from copilote.monitoring.drift import record as record_drift
 
 app = FastAPI(
     title="Copilote de maintenance",
@@ -51,6 +53,17 @@ app.include_router(demo_router)
 def root() -> FileResponse:
     """Interface de démonstration (HTML/JS sans dépendance externe, servie par l'API)."""
     return FileResponse(STATIC_DIR / "app" / "index.html")
+
+
+@app.get("/monitoring/drift", tags=["exploitation"])
+def drift() -> dict:
+    """Dérive des données reçues par rapport à l'entraînement (domaine de validité du modèle).
+
+    Capteurs comparés en phase saine (l'usure normale n'est pas une dérive), conditions
+    d'exploitation et bornes physiques. Statuts : stable, dérive modérée, dérive forte,
+    hors domaine.
+    """
+    return get_monitor().report()
 
 
 @app.get("/health", tags=["exploitation"])
@@ -96,9 +109,11 @@ def predict(request: RulRequest) -> dict:
     """Durée de vie restante (en cycles) au dernier cycle fourni, à partir de l'historique."""
     b = _bundle()
     try:
-        rul = predict_rul(b, [c.model_dump() for c in request.cycles])
+        cycles = [c.model_dump() for c in request.cycles]
+        rul = predict_rul(b, cycles)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    record_drift(cycles)
     return {
         "rul_cycles": round(rul, 1),
         "cycles_used": len(request.cycles),

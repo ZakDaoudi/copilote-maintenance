@@ -98,7 +98,7 @@ jobs:
             mkdir -p reports
             docker compose --profile rag run --rm indexer
             docker compose --profile eval run --rm evaluator
-            docker compose up -d --remove-orphans api db mlflow
+            docker compose up -d --remove-orphans api db mlflow prometheus grafana
             # Attend que la nouvelle version réponde (60 s max), sinon le job échoue.
             for i in $(seq 1 30); do
               if curl -fsS http://127.0.0.1:8100/version | grep -q "${{ github.sha }}"; then

@@ -50,7 +50,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-copilote = ["api/static/*", "api/static/app/*"]
+copilote = ["api/static/*", "api/static/app/*", "monitoring/*.json"]
 
 [tool.ruff]
 line-length = 100
