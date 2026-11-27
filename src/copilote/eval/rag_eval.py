@@ -150,7 +150,9 @@ def evaluate(items: list[dict], assistant: Assistant, judge_client, judge_model:
                     judge_client,
                     judge_model,
                     out.answer,
-                    [h.content for h in cited_hits],
+                    # Même contexte que l'assistant : la section porte souvent le sujet
+                    # (« PRO-04 — Lavage du compresseur », « Ps30 (capteur s11) »).
+                    [f"[{h.source} — {h.section}]\n{h.content}" for h in cited_hits],
                     assistant.extra,
                 )
                 r.checks["faithfulness"] = round(score, 3)
