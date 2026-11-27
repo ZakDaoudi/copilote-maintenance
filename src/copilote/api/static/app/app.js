@@ -51,7 +51,7 @@ async function loadEngines() {
     const engines = await api("/demo/engines");
     select.replaceChildren(...engines.map((e) =>
       el("option", { value: String(e.unit),
-        text: `Moteur ${e.unit} — ${e.n_cycles} cycles observés — RUL réelle ${e.true_rul}` })));
+        text: `Moteur ${e.unit} — ${e.n_cycles} vols observés — panne réelle ${e.true_rul} vols plus tard` })));
     select.value = "31";
   } catch (err) {
     select.replaceChildren(el("option", { text: "Indisponible" }));
@@ -143,6 +143,24 @@ function sourceItem(s) {
   return li;
 }
 
+// Résumé en langage courant, pour un lecteur non spécialiste.
+const RUL_CAP = 125; // le modèle est entraîné avec une cible plafonnée à 125 cycles
+function plainSummary(pred, truth, riskLabel) {
+  if (pred == null) return "Diagnostic impossible : les données de ce moteur ne sont pas exploitables.";
+  let text = `En clair : selon l'IA, ce moteur peut encore effectuer environ ${Math.round(pred)} vols avant la panne.`;
+  if (truth != null) {
+    const gap = Math.abs(pred - truth);
+    if (truth > RUL_CAP && pred >= RUL_CAP - 15) {
+      text += ` En réalité il lui en restait ${truth} : au-delà d'environ ${RUL_CAP} vols, l'IA se contente de signaler un moteur en bonne santé, ce qui est le bon message.`;
+    } else {
+      const quality = gap <= 10 ? "très proche de la réalité" : gap <= 25 ? "assez proche de la réalité" : "éloignée de la réalité";
+      text += ` En réalité il lui en restait ${truth} : l'estimation est ${quality} (écart de ${Math.round(gap)} vols).`;
+    }
+  }
+  if (riskLabel) text += ` Niveau d'alerte : ${riskLabel.toLowerCase()}.`;
+  return text;
+}
+
 function renderDiagnosis(diag, sensors, unit) {
   const pred = diag.rul_cycles, truth = diag.true_rul;
   $("t-pred").textContent = pred == null ? "–" : fmt1.format(pred);
@@ -154,6 +172,7 @@ function renderDiagnosis(diag, sensors, unit) {
   risk.replaceChildren(el("span", { class: "risk-icon", "aria-hidden": "true", text: RISK[level]?.icon || "?" }),
     el("span", { text: RISK[level]?.label || "Indéterminé" }));
   $("risk-reason").textContent = diag.risk?.reason || "";
+  $("plain").textContent = plainSummary(pred, truth, RISK[level]?.label);
 
   const report = diag.report;
   $("r-summary").textContent = report.summary;
@@ -237,7 +256,10 @@ document.addEventListener("DOMContentLoaded", () => {
   $("diag-form").addEventListener("submit", runDiagnosis);
   $("ask-form").addEventListener("submit", ask);
   $("all-sensors").addEventListener("change", renderCharts);
-  for (const chip of document.querySelectorAll(".chip")) {
+  for (const ex of document.querySelectorAll(".example")) {
+    ex.addEventListener("click", () => { $("engine").value = ex.dataset.unit; $("diag-form").requestSubmit(); });
+  }
+  for (const chip of document.querySelectorAll("#suggestions .chip")) {
     chip.addEventListener("click", () => { $("question").value = chip.textContent; ask(); });
   }
 });

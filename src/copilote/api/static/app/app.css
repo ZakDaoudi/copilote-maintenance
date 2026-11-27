@@ -144,6 +144,27 @@ td.num { font-variant-numeric: tabular-nums; }
 
 .site-footer { color: var(--text-secondary); font-size: .85rem; padding-bottom: 32px; }
 
+/* Présentation grand public */
+.hero { padding: 28px 0 8px; }
+.hero h2 { font-size: 1.6rem; }
+.lead { font-size: 1.08rem; max-width: 760px; margin: 0 0 18px; }
+.steps { list-style: none; counter-reset: step; padding: 0; margin: 0 0 18px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.steps li { counter-increment: step; background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px 14px 56px; position: relative; }
+.steps li::before {
+  content: counter(step); position: absolute; left: 14px; top: 14px; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center;
+}
+.steps strong { display: block; margin-bottom: 4px; }
+.steps span { color: var(--text-secondary); font-size: .93rem; }
+.trust { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 6px; }
+.trust li { color: var(--text-secondary); padding-left: 22px; position: relative; }
+.trust li::before { content: "✓"; position: absolute; left: 0; color: var(--good); font-weight: 700; }
+.trust strong { color: var(--text-primary); }
+.examples { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.examples-label { color: var(--text-secondary); font-size: .92rem; }
+.plain { font-size: 1.05rem; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin: 16px 0 0; }
+#technique .pillars { margin: 8px 0 12px; }
+
 @media (max-width: 520px) {
   .tile-value { font-size: 1.6rem; }
   .card { padding: 16px; }

@@ -14,41 +14,55 @@
     <div class="wrap header-inner">
       <div>
         <h1>Copilote de maintenance</h1>
-        <p class="tagline">Maintenance prédictive de turboréacteurs : prédiction, documentation, diagnostic.</p>
+        <p class="tagline">Anticiper les pannes de moteurs d'avion grâce à l'intelligence artificielle.</p>
       </div>
       <nav aria-label="Liens">
-        <a href="/docs">API</a>
+        <a href="#essayer">Essayer</a>
+        <a href="#technique">Technique</a>
         <a href="https://github.com/ZakDaoudi/copilote-maintenance" rel="noopener">Code source</a>
       </nav>
     </div>
   </header>
 
   <main class="wrap">
-    <section class="intro" aria-labelledby="intro-title">
-      <h2 id="intro-title" class="visually-hidden">Présentation</h2>
-      <ul class="pillars">
-        <li><strong>Prédiction</strong><span>Durée de vie restante (RUL) par un LSTM PyTorch, servi en ONNX. Erreur moyenne ≈ 11 cycles.</span></li>
-        <li><strong>Documentation</strong><span>Assistant RAG (pgvector, recherche hybride) qui cite ses sources et refuse ce qu'il ne sait pas.</span></li>
-        <li><strong>Diagnostic</strong><span>Agent LangGraph : le code calcule (RUL, dérives, risque), le modèle de langage explique.</span></li>
+    <section class="hero" aria-labelledby="hero-title">
+      <h2 id="hero-title">Réparer avant la panne, sans réparer trop tôt</h2>
+      <p class="lead">Un moteur qui tombe en panne sans prévenir immobilise un avion et coûte très cher. À l'inverse, remplacer des pièces encore en bon état gaspille de l'argent. Ce copilote aide le technicien de maintenance à choisir le bon moment.</p>
+      <ol class="steps">
+        <li><strong>Il lit les capteurs</strong><span>Températures, pressions, vitesses : des dizaines de mesures enregistrées à chaque vol.</span></li>
+        <li><strong>Il estime le temps restant</strong><span>Combien de vols le moteur peut encore effectuer avant de devoir passer en maintenance.</span></li>
+        <li><strong>Il explique et conseille</strong><span>Quels capteurs s'écartent de la normale, quel niveau d'alerte, et quoi faire, en citant le manuel de maintenance.</span></li>
+      </ol>
+      <ul class="trust">
+        <li><strong>Vérifiable</strong> : chaque conseil indique le passage du manuel d'où il vient.</li>
+        <li><strong>Prudent</strong> : les calculs de risque sont faits par des règles testées ; l'IA se contente d'expliquer, et répond « je ne sais pas » plutôt que d'inventer.</li>
+        <li><strong>Contrôlé</strong> : avant chaque mise en ligne, l'outil repasse automatiquement un examen de 26 questions ; s'il échoue, la nouvelle version n'est pas publiée.</li>
       </ul>
     </section>
 
-    <section class="card" aria-labelledby="diag-title">
-      <h2 id="diag-title">Diagnostic d'un moteur</h2>
-      <p class="hint">Moteurs du jeu de test NASA C-MAPSS (FD001) : l'historique s'arrête avant la panne, la vraie durée de vie restante est connue pour comparer.</p>
+    <section class="card" id="essayer" aria-labelledby="diag-title">
+      <h2 id="diag-title">Essayer : diagnostiquer un moteur</h2>
+      <p class="hint">Les 100 moteurs proviennent d'un jeu de données public de la NASA. Leur historique s'arrête avant la panne et l'on connaît le vrai moment de la panne : on peut donc vérifier si l'IA a vu juste. Un « cycle » correspond à un vol.</p>
+      <div class="examples">
+        <span class="examples-label">Exemples :</span>
+        <button type="button" class="chip example" data-unit="39">Moteur en bonne santé</button>
+        <button type="button" class="chip example" data-unit="43">Moteur à surveiller</button>
+        <button type="button" class="chip example" data-unit="31">Moteur proche de la panne</button>
+      </div>
       <form id="diag-form" class="row">
-        <label for="engine">Moteur</label>
+        <label for="engine">ou choisir un moteur</label>
         <select id="engine" name="engine" required><option>Chargement…</option></select>
         <button type="submit" id="run">Lancer le diagnostic</button>
       </form>
       <p id="diag-status" class="status" role="status" aria-live="polite"></p>
 
       <div id="result" hidden>
+        <p id="plain" class="plain"></p>
         <div class="tiles">
-          <div class="tile"><span class="tile-label">RUL prédite</span><span class="tile-value" id="t-pred">–</span><span class="tile-unit">cycles</span></div>
-          <div class="tile"><span class="tile-label">RUL réelle</span><span class="tile-value" id="t-true">–</span><span class="tile-unit">cycles</span></div>
+          <div class="tile"><span class="tile-label">Vols restants estimés par l'IA</span><span class="tile-value" id="t-pred">–</span><span class="tile-unit">cycles</span></div>
+          <div class="tile"><span class="tile-label">Vols restants en réalité</span><span class="tile-value" id="t-true">–</span><span class="tile-unit">cycles</span></div>
           <div class="tile"><span class="tile-label">Écart</span><span class="tile-value" id="t-err">–</span><span class="tile-unit">cycles</span></div>
-          <div class="tile tile-risk"><span class="tile-label">Niveau de risque</span><span id="t-risk" class="risk"></span></div>
+          <div class="tile tile-risk"><span class="tile-label">Niveau d'alerte</span><span id="t-risk" class="risk"></span></div>
         </div>
         <p id="risk-reason" class="reason"></p>
 
@@ -87,8 +101,8 @@
     </section>
 
     <section class="card" aria-labelledby="ask-title">
-      <h2 id="ask-title">Assistant documentaire</h2>
-      <p class="hint">Répond uniquement à partir de la documentation indexée (article NASA, readme du jeu de données, manuel de maintenance fictif) et cite ses sources.</p>
+      <h2 id="ask-title">Poser une question à la documentation</h2>
+      <p class="hint">L'assistant répond uniquement à partir des documents techniques chargés (article de la NASA, notice du jeu de données, manuel de maintenance fictif) et cite ses sources. Essayez aussi une question hors sujet : il doit refuser de répondre.</p>
       <form id="ask-form" class="row">
         <label for="question" class="visually-hidden">Question</label>
         <input id="question" name="question" type="text" minlength="3" maxlength="500" required placeholder="Ex. : Que signifie une hausse de la température T50 ?">
@@ -106,6 +120,17 @@
         <ul id="a-sources" class="sources"></ul>
         <p id="a-meta" class="meta"></p>
       </div>
+    </section>
+
+    <section class="card" id="technique" aria-labelledby="tech-title">
+      <h2 id="tech-title">Pour les profils techniques</h2>
+      <ul class="pillars">
+        <li><strong>Prédiction</strong><span>Durée de vie restante (RUL) par un LSTM PyTorch, exporté en ONNX et servi par onnxruntime. Erreur moyenne ≈ 11 cycles (RMSE 15,1 sur le jeu de test NASA C-MAPSS FD001).</span></li>
+        <li><strong>Documentation</strong><span>Assistant RAG sur Azure OpenAI : pgvector, recherche hybride vecteurs + mots-clés, citations vérifiées par le code, refus hors documentation.</span></li>
+        <li><strong>Diagnostic</strong><span>Agent LangGraph : le code calcule (RUL, dérives, risque), le modèle de langage explique ; repli déterministe sans LLM.</span></li>
+        <li><strong>Exploitation</strong><span>FastAPI, Docker Compose, CI/CD GitHub Actions, MLflow, métriques Prometheus ; évaluation automatique (juge LLM de fidélité) avant chaque déploiement.</span></li>
+      </ul>
+      <p class="hint"><a href="/docs">Documentation de l'API</a> · <a href="https://github.com/ZakDaoudi/copilote-maintenance" rel="noopener">Code source et résultats détaillés</a></p>
     </section>
   </main>
 
