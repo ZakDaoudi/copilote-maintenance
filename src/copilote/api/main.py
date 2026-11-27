@@ -3,13 +3,14 @@ from pathlib import Path
 import psycopg
 from fastapi import FastAPI, HTTPException
 from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from copilote import __version__
 from copilote.api.agent import router as agent_router
 from copilote.api.assistant import router as assistant_router
+from copilote.api.demo import router as demo_router
 from copilote.api.schemas import RulRequest
 from copilote.config import get_settings
 from copilote.ml.predictor import ModelNotAvailableError, load_bundle, predict_rul
@@ -43,12 +44,13 @@ def docs() -> HTMLResponse:
 Instrumentator().instrument(app).expose(app, include_in_schema=False)
 app.include_router(assistant_router)
 app.include_router(agent_router)
+app.include_router(demo_router)
 
 
 @app.get("/", include_in_schema=False)
-def root() -> RedirectResponse:
-    """En attendant l'interface (phase 5), la racine mène à la documentation de l'API."""
-    return RedirectResponse(url="/docs")
+def root() -> FileResponse:
+    """Interface de démonstration (HTML/JS sans dépendance externe, servie par l'API)."""
+    return FileResponse(STATIC_DIR / "app" / "index.html")
 
 
 @app.get("/health", tags=["exploitation"])

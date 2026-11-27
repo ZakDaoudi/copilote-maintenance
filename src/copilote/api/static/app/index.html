@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Copilote de maintenance</title>
+  <meta name="description" content="Démonstration de maintenance prédictive : durée de vie restante de turboréacteurs (LSTM), assistant documentaire (RAG) et agent de diagnostic (LangGraph).">
+  <link rel="icon" href="/static/favicon-32x32.png">
+  <link rel="stylesheet" href="/static/app/app.css">
+  <script src="/static/app/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <div>
+        <h1>Copilote de maintenance</h1>
+        <p class="tagline">Maintenance prédictive de turboréacteurs : prédiction, documentation, diagnostic.</p>
+      </div>
+      <nav aria-label="Liens">
+        <a href="/docs">API</a>
+        <a href="https://github.com/ZakDaoudi/copilote-maintenance" rel="noopener">Code source</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro" aria-labelledby="intro-title">
+      <h2 id="intro-title" class="visually-hidden">Présentation</h2>
+      <ul class="pillars">
+        <li><strong>Prédiction</strong><span>Durée de vie restante (RUL) par un LSTM PyTorch, servi en ONNX. Erreur moyenne ≈ 11 cycles.</span></li>
+        <li><strong>Documentation</strong><span>Assistant RAG (pgvector, recherche hybride) qui cite ses sources et refuse ce qu'il ne sait pas.</span></li>
+        <li><strong>Diagnostic</strong><span>Agent LangGraph : le code calcule (RUL, dérives, risque), le modèle de langage explique.</span></li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="diag-title">
+      <h2 id="diag-title">Diagnostic d'un moteur</h2>
+      <p class="hint">Moteurs du jeu de test NASA C-MAPSS (FD001) : l'historique s'arrête avant la panne, la vraie durée de vie restante est connue pour comparer.</p>
+      <form id="diag-form" class="row">
+        <label for="engine">Moteur</label>
+        <select id="engine" name="engine" required><option>Chargement…</option></select>
+        <button type="submit" id="run">Lancer le diagnostic</button>
+      </form>
+      <p id="diag-status" class="status" role="status" aria-live="polite"></p>
+
+      <div id="result" hidden>
+        <div class="tiles">
+          <div class="tile"><span class="tile-label">RUL prédite</span><span class="tile-value" id="t-pred">–</span><span class="tile-unit">cycles</span></div>
+          <div class="tile"><span class="tile-label">RUL réelle</span><span class="tile-value" id="t-true">–</span><span class="tile-unit">cycles</span></div>
+          <div class="tile"><span class="tile-label">Écart</span><span class="tile-value" id="t-err">–</span><span class="tile-unit">cycles</span></div>
+          <div class="tile tile-risk"><span class="tile-label">Niveau de risque</span><span id="t-risk" class="risk"></span></div>
+        </div>
+        <p id="risk-reason" class="reason"></p>
+
+        <div class="section-head">
+          <h3>Capteurs</h3>
+          <label class="toggle"><input type="checkbox" id="all-sensors"> Afficher les 14 capteurs</label>
+        </div>
+        <p class="hint">Bande grise : plage d'un moteur sain (moyenne ± 2 écarts-types). Survolez une courbe pour lire les valeurs.</p>
+        <div id="charts" class="charts"></div>
+
+        <h3>Rapport de diagnostic</h3>
+        <div class="report">
+          <p id="r-summary" class="summary"></p>
+          <p id="r-explanation"></p>
+          <h4>Actions recommandées</h4>
+          <ol id="r-actions"></ol>
+          <h4>Sources</h4>
+          <ul id="r-sources" class="sources"></ul>
+          <p id="r-writer" class="meta"></p>
+        </div>
+
+        <details>
+          <summary>Trace d'exécution de l'agent</summary>
+          <ol id="trace" class="trace"></ol>
+        </details>
+        <details>
+          <summary>Tableau des 14 capteurs (écart à un moteur sain)</summary>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Capteur</th><th scope="col">Moyenne des 10 derniers cycles</th><th scope="col">Écart (z)</th><th scope="col">Statut</th></tr></thead>
+              <tbody id="sensor-table"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="ask-title">
+      <h2 id="ask-title">Assistant documentaire</h2>
+      <p class="hint">Répond uniquement à partir de la documentation indexée (article NASA, readme du jeu de données, manuel de maintenance fictif) et cite ses sources.</p>
+      <form id="ask-form" class="row">
+        <label for="question" class="visually-hidden">Question</label>
+        <input id="question" name="question" type="text" minlength="3" maxlength="500" required placeholder="Ex. : Que signifie une hausse de la température T50 ?">
+        <button type="submit" id="ask">Demander</button>
+      </form>
+      <div class="chips" id="suggestions" aria-label="Suggestions de questions">
+        <button type="button" class="chip">Que faire si la RUL estimée est de 30 cycles ?</button>
+        <button type="button" class="chip">Comment reconnaître un défaut de capteur ?</button>
+        <button type="button" class="chip">How was engine degradation simulated in C-MAPSS?</button>
+        <button type="button" class="chip">Quel est le prix d'un billet Paris-New York ?</button>
+      </div>
+      <p id="ask-status" class="status" role="status" aria-live="polite"></p>
+      <div id="answer" class="answer" hidden>
+        <p id="a-text"></p>
+        <ul id="a-sources" class="sources"></ul>
+        <p id="a-meta" class="meta"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap site-footer">
+    <p>Projet de démonstration. Les données sont simulées (NASA C-MAPSS) ; le moteur « TF-100 » et son manuel sont <strong>fictifs</strong>. Les recommandations sont une aide à la décision, pas une instruction de maintenance.</p>
+  </footer>
+</body>
+</html>

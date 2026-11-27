@@ -93,6 +93,7 @@ def _run(graph: Graph, cycles: list[dict], engine_id: str | None, request: Reque
         "risk": state.get("risk"),
         "quality": state["quality"],
         "sensors_out_of_range": [f for f in sensors.get("findings", []) if f["status"] != "normal"],
+        "sensor_findings": sensors.get("findings", []),  # les 14 capteurs (tableau de l'interface)
         "sensor_fault_suspected": sensors.get("sensor_fault_suspected", False),
         "report": report,
         "trace": state["trace"],
