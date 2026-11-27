@@ -72,12 +72,19 @@ jobs:
           port: ${{ secrets.VPS_PORT }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          command_timeout: 20m
           script: |
             set -eu
             cd ~/copilote-maintenance
             git pull --ff-only
             export API_IMAGE=${{ env.IMAGE }}:${{ github.sha }} GIT_SHA=${{ github.sha }}
             docker compose pull api
+            # Barrière de qualité : la NOUVELLE image indexe le corpus puis est évaluée sur le
+            # jeu de questions de référence AVANT de remplacer la version en service.
+            # Un seuil non atteint arrête le déploiement (l'ancienne version reste en ligne).
+            mkdir -p reports
+            docker compose --profile rag run --rm indexer
+            docker compose --profile eval run --rm evaluator
             docker compose up -d --remove-orphans api db mlflow
             # Attend que la nouvelle version réponde (60 s max), sinon le job échoue.
             for i in $(seq 1 30); do
