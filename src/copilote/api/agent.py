@@ -79,7 +79,7 @@ def _run(graph: Graph, cycles: list[dict], engine_id: str | None, request: Reque
         raise HTTPException(429, "Trop de diagnostics, réessayez plus tard.",
                             headers={"Retry-After": str(retry_after)})  # fmt: skip
     try:
-        record_drift(cycles)
+        record_drift(cycles, client_ip(request))
         state = graph.compiled.invoke({"cycles": cycles, "engine_id": engine_id or "", "trace": []})
     except ModelNotAvailableError as exc:
         raise HTTPException(503, "Modèle de prédiction non disponible") from exc

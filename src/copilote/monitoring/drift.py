@@ -22,11 +22,12 @@ Générer la référence (après l'entraînement) :
 import json
 import sys
 import threading
+import time
 from collections import deque
 from pathlib import Path
 
 import numpy as np
-from prometheus_client import Gauge
+from prometheus_client.core import REGISTRY, GaugeMetricFamily
 
 from copilote.ml.data import OPERATING_SETTINGS
 from copilote.ml.features import USED_SENSORS
@@ -40,13 +41,8 @@ OUT_OF_RANGE_ALERT = 0.01  # plus de 1 % de cycles hors bornes => hors domaine
 EPS = 1e-4
 RANGE_VARS = [*OPERATING_SETTINGS, *USED_SENSORS]
 
-PSI_GAUGE = Gauge(
-    "input_drift_psi", "PSI des données reçues vs entraînement", ["group", "variable"]
-)
-OOR_GAUGE = Gauge(
-    "input_out_of_range_ratio", "Part des cycles reçus hors des bornes d'entraînement"
-)
-SAMPLES_GAUGE = Gauge("input_drift_samples", "Cycles reçus dans la fenêtre de surveillance")
+CLIENT_QUOTA = 1000  # cycles retenus par client et par heure (anti-empoisonnement)
+QUOTA_WINDOW_S = 3600
 
 
 def deciles(values: np.ndarray, bins: int = 10) -> dict:
@@ -114,15 +110,12 @@ class DriftMonitor:
                     for v, (lo, hi) in self._bounds.items()
                 )
                 self._out_of_range.append(outside)
-        self.report()  # met à jour les jauges Prometheus
 
     def _group(self, name: str, buffers: dict) -> dict:
         out = {}
         for var, buffer in buffers.items():
             values = np.fromiter(buffer, float)
             value = psi(self.ref[name][var], values) if len(values) >= self.min_samples else None
-            if value is not None:
-                PSI_GAUGE.labels(name, var).set(value)
             out[var] = {"psi": None if value is None else round(value, 4),
                         "status": status(value), "samples": len(values)}  # fmt: skip
         return out
@@ -133,8 +126,6 @@ class DriftMonitor:
             settings = self._group("settings", self._settings)
             n = len(self._out_of_range)
             oor = sum(self._out_of_range) / n if n else 0.0
-        OOR_GAUGE.set(oor)
-        SAMPLES_GAUGE.set(n)
         psis = [v["psi"] for g in (sensors, settings) for v in g.values() if v["psi"] is not None]
         worst = max(psis, default=None)
         if n and oor > OUT_OF_RANGE_ALERT:
@@ -168,14 +159,76 @@ def get_monitor() -> DriftMonitor:
     return _monitor
 
 
-def record(cycles: list[dict]) -> None:
-    """Enregistre des cycles reçus en production ; ne fait jamais échouer la requête."""
+_quota: dict[str, deque] = {}
+_quota_lock = threading.Lock()
+
+
+def _allowed(client: str, n: int) -> int:
+    """Nombre de cycles qu'un client peut encore verser dans la fenêtre (quota horaire)."""
+    now = time.monotonic()
+    with _quota_lock:
+        if len(_quota) > 10_000:
+            for key in [k for k, h in _quota.items() if not h or now - h[-1][0] > QUOTA_WINDOW_S]:
+                del _quota[key]
+        history = _quota.setdefault(client, deque())
+        while history and now - history[0][0] > QUOTA_WINDOW_S:
+            history.popleft()
+        granted = max(0, min(n, CLIENT_QUOTA - sum(c for _, c in history)))
+        if granted:
+            history.append((now, granted))
+        return granted
+
+
+def record(cycles: list[dict], client: str = "inconnu") -> int:
+    """Verse des cycles reçus dans la fenêtre de surveillance, dans la limite du quota du client.
+
+    Un client ne peut pas remplir seul la fenêtre (5 000 cycles) avec des données fabriquées
+    pour déclencher ou masquer une dérive. Ne fait jamais échouer la requête.
+    """
     try:
-        get_monitor().observe(cycles)
+        granted = _allowed(client, len(cycles))
+        if granted:
+            get_monitor().observe(cycles[-granted:])
+        return granted
     except Exception as exc:  # noqa: BLE001 — la surveillance ne doit pas casser le service
         import logging
 
         logging.getLogger("copilote.monitoring").warning("Surveillance indisponible : %s", exc)
+        return 0
+
+
+class DriftCollector:
+    """Métriques Prometheus calculées au moment de la collecte (toutes les 15 s), et non à
+    chaque requête : le coût de calcul ne dépend pas du trafic."""
+
+    def collect(self):
+        report = get_monitor().report()
+        psi_family = GaugeMetricFamily(
+            "input_drift_psi",
+            "PSI des données reçues vs entraînement",
+            labels=["group", "variable"],
+        )
+        for group, key in (
+            ("sensors", "sensors_healthy_phase"),
+            ("settings", "operating_settings"),
+        ):
+            for var, item in report[key].items():
+                if item["psi"] is not None:
+                    psi_family.add_metric([group, var], item["psi"])
+        yield psi_family
+        yield GaugeMetricFamily(
+            "input_out_of_range_ratio",
+            "Part des cycles reçus hors des bornes d'entraînement",
+            value=report["out_of_range_ratio"],
+        )
+        yield GaugeMetricFamily(
+            "input_drift_samples",
+            "Cycles reçus dans la fenêtre de surveillance",
+            value=report["samples"],
+        )
+
+
+REGISTRY.register(DriftCollector())
 
 
 def main() -> None:

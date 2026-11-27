@@ -67,3 +67,28 @@ def test_drift_endpoint():
     assert body["overall"] in {"données insuffisantes", "stable", "dérive modérée",
                                "dérive forte", "hors domaine"}  # fmt: skip
     assert set(body["sensors_healthy_phase"]) == set(USED_SENSORS)
+
+
+def test_one_client_cannot_fill_the_window(monkeypatch):
+    from copilote.monitoring import drift
+
+    monkeypatch.setattr(drift, "_monitor", DriftMonitor(REF, min_samples=100))
+    monkeypatch.setattr(drift, "_quota", {})
+    rows = fleet(n_units=30, n_cycles=50).to_dict("records")  # 1 500 cycles
+    assert drift.record(rows, "attaquant") == drift.CLIENT_QUOTA
+    assert drift.record(rows[:10], "attaquant") == 0  # quota horaire épuisé
+    assert drift.record(rows[:10], "autre client") == 10
+    assert drift.get_monitor().report()["samples"] == drift.CLIENT_QUOTA + 10
+
+
+def test_metrics_are_computed_at_scrape_time(monkeypatch):
+    from prometheus_client import REGISTRY, generate_latest
+
+    from copilote.monitoring import drift
+
+    monitor = DriftMonitor(REF, min_samples=100)
+    monitor.observe(fleet().to_dict("records"))
+    monkeypatch.setattr(drift, "_monitor", monitor)
+    text = generate_latest(REGISTRY).decode()
+    assert 'input_drift_psi{group="settings",variable="op1"}' in text
+    assert "input_drift_samples 1200.0" in text

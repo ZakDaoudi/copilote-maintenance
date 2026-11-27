@@ -101,6 +101,10 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
       - --storage.tsdb.retention.size=512MB
+      # Garde-fous contre les requêtes coûteuses.
+      - --query.timeout=15s
+      - --query.max-samples=5000000
+      - --query.max-concurrency=4
     volumes:
       - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - promdata:/prometheus
@@ -108,7 +112,9 @@ services:
       - "127.0.0.1:${PROMETHEUS_PORT:-9091}:9090"
     mem_limit: 384m
 
-  # Tableau de bord public en lecture seule : https://www.dakaa.fr/grafana/ (reverse proxy Apache)
+  # Tableau de bord public en lecture seule via un « public dashboard » Grafana : le visiteur
+  # ne peut exécuter que les requêtes enregistrées du tableau de bord, jamais de requête libre
+  # vers Prometheus. Apache n'expose que les chemins du tableau de bord public.
   grafana:
     image: grafana/grafana:11.6.0
     restart: unless-stopped
@@ -119,10 +125,9 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD manquant dans .env}
       GF_SECURITY_COOKIE_SECURE: ${GRAFANA_COOKIE_SECURE:-false}
       GF_SECURITY_DISABLE_GRAVATAR: "true"
-      # Visiteurs anonymes : lecture seule du tableau de bord, pas d'inscription.
-      GF_AUTH_ANONYMOUS_ENABLED: "true"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
-      GF_AUTH_ANONYMOUS_HIDE_VERSION: "true"
+      # Pas d'accès anonyme à Grafana (requêtes libres) : seul le tableau de bord public l'est.
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_PUBLIC_DASHBOARDS_ENABLED: "true"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/copilote.json

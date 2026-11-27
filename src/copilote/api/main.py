@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -11,11 +11,16 @@ from copilote import __version__
 from copilote.api.agent import router as agent_router
 from copilote.api.assistant import router as assistant_router
 from copilote.api.demo import router as demo_router
+from copilote.api.ratelimit import RateLimiter, client_ip
 from copilote.api.schemas import RulRequest
 from copilote.config import get_settings
 from copilote.ml.predictor import ModelNotAvailableError, load_bundle, predict_rul
 from copilote.monitoring.drift import get_monitor
 from copilote.monitoring.drift import record as record_drift
+
+# Prédiction sans LLM (peu coûteuse) mais limitée : protège le service et la fenêtre de
+# surveillance de la dérive contre l'empoisonnement par un client unique.
+predict_limiter = RateLimiter(per_ip=30, window_s=60, daily=5000)
 
 app = FastAPI(
     title="Copilote de maintenance",
@@ -105,17 +110,22 @@ def model_info() -> dict:
 
 
 @app.post("/predict/rul", tags=["prédiction"])
-def predict(request: RulRequest) -> dict:
+def predict(body: RulRequest, request: Request) -> dict:
     """Durée de vie restante (en cycles) au dernier cycle fourni, à partir de l'historique."""
+    client = client_ip(request)
+    allowed, retry_after = predict_limiter.check(client)
+    if not allowed:
+        raise HTTPException(429, "Trop de requêtes, réessayez plus tard.",
+                            headers={"Retry-After": str(retry_after)})  # fmt: skip
     b = _bundle()
     try:
-        cycles = [c.model_dump() for c in request.cycles]
+        cycles = [c.model_dump() for c in body.cycles]
         rul = predict_rul(b, cycles)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    record_drift(cycles)
+    record_drift(cycles, client)
     return {
         "rul_cycles": round(rul, 1),
-        "cycles_used": len(request.cycles),
+        "cycles_used": len(body.cycles),
         "model": b["model_name"],
     }
