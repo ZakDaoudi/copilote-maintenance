@@ -12,3 +12,4 @@ data/raw/
 mlruns/
 mlflow.db
 models/
+reports/

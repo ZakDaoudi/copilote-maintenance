@@ -45,7 +45,7 @@ def _clean_pdf_page(text: str) -> str:
     """Recolle les mots coupés en fin de ligne et les lignes d'un même paragraphe."""
     text = text.replace("�", "-")
     # Certaines polices encodent le trait d'union comme « 0 » : « model0based » -> « model-based »
-    text = re.sub(r"(?<=[A-Za-z])0(?=[a-z])", "-", text)
+    text = re.sub(r"(?<=[A-Za-z])0(?=[A-Za-z])", "-", text)
     text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)
     text = re.sub(r"[ \t]*\n[ \t]*", " ", text)
     return re.sub(r"\s{2,}", " ", text).strip()
