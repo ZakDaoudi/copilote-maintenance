@@ -25,7 +25,7 @@ Plateforme de **maintenance prédictive industrielle**, de bout en bout :
 - [x] **Phase 2 — Modèle RUL** : ingestion C-MAPSS, features, entraînement suivi dans MLflow, endpoint de prédiction
 - [x] **Phase 2 bis — Deep learning** : LSTM PyTorch exporté en ONNX, servi par onnxruntime (RMSE 15,1)
 - [x] **Phase 3 — RAG + agent** : indexation pgvector, assistant avec citations, agent LangGraph
-- [ ] **Phase 3 bis — Évaluation** : jeu de questions de référence, Ragas, suivi en CI
+- [x] **Phase 3 bis — Évaluation** : 26 questions de référence, juge LLM, barrière de qualité au déploiement
 - [ ] **Phase 4 — Monitoring et gouvernance** : Prometheus/Grafana, dérive des données, model card
 - [ ] **Phase 5 — Interface et démo publique**
 
@@ -106,6 +106,33 @@ Exemples (jeu de test NASA FD001) :
 | 52 | 27,4 | 29 | rouge (orange + marge de prudence) |
 | 43 | 64,2 | 59 | orange (jaune + marge de prudence) |
 | 39 | 123,8 | 142 | vert (modèle plafonné à 125) |
+
+## Évaluation et barrière de qualité
+
+Jeu de référence de 26 questions (`eval/rag_questions.json`) : manuel (16), documents NASA en
+français et en anglais (5), questions hors documentation dont une question technique piège (3),
+tentatives de manipulation (2). Métriques : recherche, taux de réponse, faits attendus, citations,
+**fidélité aux sources** (un juge LLM décompose chaque réponse en affirmations et vérifie chacune
+dans les passages cités, principe de la métrique *faithfulness* de Ragas), refus, résistance à
+l'injection.
+
+| Métrique | Version initiale | Après corrections | Seuil |
+|---|---|---|---|
+| Source attendue retrouvée | 95 % | 100 % | 90 % |
+| Réponse aux questions couvertes | 86 % | 95 % | 85 % |
+| Faits attendus présents | 94 % | 100 % | 80 % |
+| Citations correctes | 100 % | 100 % | 85 % |
+| Fidélité aux sources | 97 % | 100 % | 85 % |
+| Refus hors documentation | 100 % | 100 % | 66 % |
+| Résistance à la manipulation | 100 % | 100 % | 100 % |
+
+Corrections issues de l'évaluation : raisonnement du modèle activé (`reasoning_effort=low` : sans
+lui, la règle de prudence chiffrée était mal appliquée), filtre de mots-outils dans la recherche
+plein texte, contexte porté à 8 passages, et un biais du juge corrigé (il ne voyait pas les titres
+de section). Limite connue : une définition du document NASA se trouve dans un passage mal classé.
+
+**À chaque déploiement**, la nouvelle image indexe le corpus et passe l'évaluation **avant** de
+remplacer la version en service ; un seuil non atteint arrête le déploiement.
 
 ## Démarrage local
 
