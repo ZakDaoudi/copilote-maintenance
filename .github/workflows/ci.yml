@@ -78,6 +78,19 @@ jobs:
             cd ~/copilote-maintenance
             git pull --ff-only
             export API_IMAGE=${{ env.IMAGE }}:${{ github.sha }} GIT_SHA=${{ github.sha }}
+            # Images de l'API autres que celle en service (chacune pèse ~1,5 Go).
+            old_images() {
+              running=$(docker inspect copilote-maintenance-api-1 --format '{{.Config.Image}}' 2>/dev/null || true)
+              docker images ${{ env.IMAGE }} --format '{{.Repository}}:{{.Tag}}' \
+                | grep -vx "$running" | grep -vx "$API_IMAGE" || true
+            }
+            # Garde-fou disque : moins de 5 Go libres => nettoyage avant téléchargement.
+            free_kb=$(df --output=avail / | tail -1)
+            if [ "$free_kb" -lt 5000000 ]; then
+              echo "Espace disque faible ($((free_kb / 1024)) Mo) : nettoyage des anciennes images"
+              old_images | xargs -r docker rmi -f
+              docker image prune -f
+            fi
             docker compose pull api
             # Barrière de qualité : la NOUVELLE image indexe le corpus puis est évaluée sur le
             # jeu de questions de référence AVANT de remplacer la version en service.
@@ -94,4 +107,7 @@ jobs:
               [ "$i" -eq 30 ] && { docker compose logs --tail 50 api; exit 1; }
               sleep 2
             done
-            docker image prune -f --filter "until=168h"
+            # Ne garder que l'image en service (retour arrière : docker compose pull d'un tag GHCR).
+            old_images | xargs -r docker rmi -f
+            docker image prune -f
+            df -h / | tail -1
