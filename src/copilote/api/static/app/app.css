@@ -100,7 +100,8 @@ button:disabled { opacity: .6; cursor: progress; }
 
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .toggle { font-size: .92rem; color: var(--text-secondary); cursor: pointer; }
-.charts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+/* 2 colonnes : 4 capteurs clés en 2 × 2, les 14 en 7 × 2 ; 1 colonne sur mobile. */
+.charts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
 .chart { margin: 0; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px 6px; position: relative; min-width: 0; }
 .chart-title { display: flex; flex-direction: column; gap: 2px; font-size: .88rem; font-weight: 600; margin-bottom: 6px; }
 .chart-title .z { color: var(--text-secondary); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
