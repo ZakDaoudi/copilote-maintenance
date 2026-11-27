@@ -101,8 +101,8 @@ button:disabled { opacity: .6; cursor: progress; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .toggle { font-size: .92rem; color: var(--text-secondary); cursor: pointer; }
 .charts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-.chart { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px 6px; position: relative; }
-.chart-title { display: flex; justify-content: space-between; gap: 8px; font-size: .88rem; font-weight: 600; }
+.chart { margin: 0; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px 6px; position: relative; min-width: 0; }
+.chart-title { display: flex; flex-direction: column; gap: 2px; font-size: .88rem; font-weight: 600; margin-bottom: 6px; }
 .chart-title .z { color: var(--text-secondary); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
 .chart .band { fill: var(--band); }
