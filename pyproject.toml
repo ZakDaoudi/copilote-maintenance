@@ -14,7 +14,7 @@ dependencies = [
     "numpy>=2.0",
     # Versions figées : le modèle sérialisé doit être rechargé avec les mêmes versions.
     "scikit-learn==1.9.1",
-    "xgboost==3.4.1",
+    "xgboost-cpu==3.4.1",  # sans les bibliothèques CUDA (~200 Mo) : l'API tourne sur CPU
     "joblib>=1.4",
     # Exécution du LSTM exporté en ONNX (PyTorch n'est pas embarqué en production).
     "onnxruntime>=1.20",
